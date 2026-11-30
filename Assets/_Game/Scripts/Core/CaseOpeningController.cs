@@ -19,8 +19,8 @@ namespace CaseOpening.Core
         [Header("Configuration")]
         [SerializeField] private CaseData caseData;
         [SerializeField] private RarityStyleData rarityStyles;
-        [SerializeField, Min(10)] private int rouletteItemCount = 45;
-        [SerializeField, Min(1)] private int winnerIndex = 36;
+        [SerializeField, Min(10)] private int rouletteItemCount = 57;
+        [SerializeField, Min(1)] private int winnerIndex = 48;
         [SerializeField, Min(0f)] private float resultDelay = 0.85f;
 
         [Header("Views")]
@@ -141,7 +141,9 @@ namespace CaseOpening.Core
 
         private void ShowResult()
         {
-            if (state == State.Result) resultPanel.Show(currentWinner);
+            if (state != State.Result) return;
+            effects?.HideRoulette(); // strip and magnifier must not show behind the reward
+            resultPanel.Show(currentWinner);
         }
 
         private void HandleAgain()

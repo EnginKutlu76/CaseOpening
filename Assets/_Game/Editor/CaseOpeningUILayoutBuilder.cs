@@ -69,7 +69,7 @@ public static class CaseOpeningUILayoutBuilder
         Transform root = canvas.transform;
 
         // ---- Background ----
-        MakeImage(root, "ui_image_background", null, new Color(0.045f, 0.055f, 0.08f), stretch: true);
+        MakeImage(root, "ui_image_background", LoadSprite("ui_bg_case_vault"), Color.white, stretch: true);
 
         // ---- Main group (screen-shake target) ----
         RectTransform main = MakeRect(root, "ui_group_main");
@@ -95,7 +95,7 @@ public static class CaseOpeningUILayoutBuilder
         rouletteGroupRect.anchorMin = new Vector2(0.03f, 0.5f);
         rouletteGroupRect.anchorMax = new Vector2(0.97f, 0.5f);
         rouletteGroupRect.pivot = new Vector2(0.5f, 0.5f);
-        rouletteGroupRect.sizeDelta = new Vector2(0f, 380f);
+        rouletteGroupRect.sizeDelta = new Vector2(0f, 460f);
         rouletteGroupRect.anchoredPosition = new Vector2(0f, 70f);
         CanvasGroup rouletteGroup = rouletteGroupRect.gameObject.AddComponent<CanvasGroup>();
         rouletteGroup.alpha = 0f;
@@ -115,12 +115,12 @@ public static class CaseOpeningUILayoutBuilder
         indicator.rectTransform.anchorMin = new Vector2(0.5f, 0f);
         indicator.rectTransform.anchorMax = new Vector2(0.5f, 1f);
         indicator.rectTransform.pivot = new Vector2(0.5f, 0.5f);
-        indicator.rectTransform.sizeDelta = new Vector2(6f, 30f);
+        indicator.rectTransform.sizeDelta = new Vector2(6f, 60f);
         indicator.rectTransform.anchoredPosition = Vector2.zero;
 
         // Buttons
         Button openButton = MakeButton(main, "ui_button_open", "OPEN CASE", "UI_button_orange_standard", new Vector2(560f, 150f), new Vector2(0f, -400f));
-        Button skipButton = MakeButton(main, "ui_button_skip", "SKIP", "UI_button_grey_standard", new Vector2(360f, 110f), new Vector2(0f, -250f));
+        Button skipButton = MakeButton(main, "ui_button_skip", "SKIP", "UI_button_grey_standard", new Vector2(360f, 110f), new Vector2(0f, -400f));
 
         // ---- Flash overlay ----
         Image flash = MakeImage(root, "ui_image_flash", null, new Color(1f, 1f, 1f, 0f), stretch: true);
@@ -139,17 +139,17 @@ public static class CaseOpeningUILayoutBuilder
         RectTransform resultContent = MakeRect(resultRect, "ui_content_result");
         Center(resultContent, new Vector2(1500f, 1000f), Vector2.zero);
         Image resultGlow = MakeImage(resultContent, "ui_image_result_glow", LoadSprite("star_glow_alpha"), Gold, preserve: true);
-        Center(resultGlow.rectTransform, new Vector2(900f, 900f), new Vector2(0f, 90f));
+        Center(resultGlow.rectTransform, new Vector2(900f, 900f), new Vector2(0f, 130f));
         TextMeshProUGUI resultTitle = MakeText(resultContent, "ui_text_result_title", "YOU RECEIVED", 54, Color.white);
         Center(resultTitle.rectTransform, new Vector2(900f, 80f), new Vector2(0f, 400f));
         Image resultItem = MakeImage(resultContent, "ui_image_item_value", null, Color.white, preserve: true);
-        Center(resultItem.rectTransform, new Vector2(520f, 380f), new Vector2(0f, 190f));
+        Center(resultItem.rectTransform, new Vector2(480f, 320f), new Vector2(0f, 130f)); // same center as the glow
         TextMeshProUGUI itemName = MakeText(resultContent, "ui_text_item_name_value", "ITEM NAME", 64, Color.white);
-        Center(itemName.rectTransform, new Vector2(1100f, 90f), new Vector2(0f, -45f));
+        Center(itemName.rectTransform, new Vector2(1100f, 90f), new Vector2(0f, -85f));
         TextMeshProUGUI itemRarity = MakeText(resultContent, "ui_text_item_rarity_value", "RARITY", 44, Color.white);
-        Center(itemRarity.rectTransform, new Vector2(800f, 64f), new Vector2(0f, -125f));
+        Center(itemRarity.rectTransform, new Vector2(800f, 64f), new Vector2(0f, -160f));
         TextMeshProUGUI itemPrice = MakeText(resultContent, "ui_text_item_price_value", "0.00 $", 48, Gold);
-        Center(itemPrice.rectTransform, new Vector2(800f, 64f), new Vector2(0f, -195f));
+        Center(itemPrice.rectTransform, new Vector2(800f, 64f), new Vector2(0f, -222f));
         Button againButton = MakeButton(resultContent, "ui_button_again", "AGAIN", "UI_button_orange_standard", new Vector2(460f, 135f), new Vector2(-270f, -340f));
         Button backButton = MakeButton(resultContent, "ui_button_back", "BACK", "UI_button_grey_standard", new Vector2(460f, 135f), new Vector2(270f, -340f));
 
@@ -208,7 +208,7 @@ public static class CaseOpeningUILayoutBuilder
         Image bar = MakeImage(cardRect, "ui_image_rarity_value", null, Color.white);
         Anchor(bar.rectTransform, 0f, 0f, 1f, 0.07f);
         bar.maskable = true;
-        TextMeshProUGUI label = MakeText(cardRect, "ui_text_item_name_value", "ITEM", 30, Color.white);
+        TextMeshProUGUI label = MakeText(cardRect, "ui_text_item_name_value", "ITEM", 38, Color.white);
         Anchor(label.rectTransform, 0.04f, 0.09f, 0.96f, 0.26f);
         label.maskable = true;
 
@@ -374,7 +374,7 @@ public static class CaseOpeningUILayoutBuilder
 
     private static void PrepareSprites()
     {
-        foreach (string name in new[] { "star_glow_alpha", "UI_icon_chest_gold_nolight" })
+        foreach (string name in new[] { "star_glow_alpha", "UI_icon_chest_gold_nolight", "ui_bg_case_vault" })
             EnsureSprite(name, false);
         foreach (string name in SlicedSprites)
             EnsureSprite(name, true);

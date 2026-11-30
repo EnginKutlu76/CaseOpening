@@ -17,11 +17,21 @@ namespace CaseOpening.UI
         [SerializeField, Range(0f, 0.3f)] private float spacingRatio = 0.06f;  // of card width
 
         [Header("Animation")]
-        [SerializeField, Min(1f)] private float spinDuration = 6.5f;
+        [SerializeField, Min(1f)] private float spinDuration = 8f;
         [SerializeField] private Ease spinEase = Ease.OutQuart;
         [SerializeField, Range(0f, 0.5f)] private float maxLandingOffset = 0.4f; // of card width
 
+        [Header("Magnifier")]
+        [SerializeField] private bool useLens = true;
+        [SerializeField, Range(1f, 1.4f)] private float lensZoom = 1.15f;
+        [SerializeField, Range(1.2f, 2f)] private float lensSize = 1.75f;       // diameter / card height
+        [SerializeField, Range(0.2f, 1f)] private float outsideAlpha = 0.55f;   // cards outside the lens
+        [SerializeField] private Color lensColor = new Color(0.07f, 0.1f, 0.22f, 1f); // keep opaque
+        [SerializeField] private Color lensRimColor = new Color(1f, 0.82f, 0.25f, 0.6f);
+
         private readonly List<ItemCardUI> spawnedCards = new List<ItemCardUI>();
+        private readonly List<ItemCardUI> lensCards = new List<ItemCardUI>();
+        private RouletteLens lens;
         private IRarityStyleProvider styles;
         private Tween activeTween;
         private float startX;
@@ -59,19 +69,7 @@ namespace CaseOpening.UI
             winnerIndex = winner;
 
             for (int i = 0; i < items.Count; i++)
-            {
-                Color rarityColor = styles != null ? styles.GetStyle(items[i].Rarity).Color : Color.white;
-                ItemCardUI card = Instantiate(itemCardPrefab, content);
-                card.Bind(items[i], rarityColor);
-
-                RectTransform rect = (RectTransform)card.transform;
-                rect.anchorMin = new Vector2(0f, 0f);
-                rect.anchorMax = new Vector2(0f, 1f);
-                rect.pivot = new Vector2(0.5f, 0.5f);
-                rect.sizeDelta = new Vector2(cardWidth, 0f);
-                rect.anchoredPosition = new Vector2(i * stride + cardWidth * 0.5f, 0f);
-                spawnedCards.Add(card);
-            }
+                spawnedCards.Add(SpawnCard(content, items[i], i, cardWidth));
 
             content.anchorMin = new Vector2(0f, 0f);
             content.anchorMax = new Vector2(0f, 1f);
@@ -79,11 +77,42 @@ namespace CaseOpening.UI
             content.sizeDelta = new Vector2(items.Count * stride, 0f);
             content.anchoredPosition = Vector2.zero;
 
+            BuildLens(items, cardWidth, cardHeight);
+
             float winnerCenter = winner * stride + cardWidth * 0.5f;
             float offsetPixels = Mathf.Clamp(landingOffset, -1f, 1f) * maxLandingOffset * cardWidth;
             startX = 0f;
             targetX = viewportCenter - winnerCenter + offsetPixels;
             lastTickIndex = CardIndexAt(startX);
+        }
+
+        private ItemCardUI SpawnCard(RectTransform parent, ItemData item, int index, float cardWidth)
+        {
+            Color rarityColor = styles != null ? styles.GetStyle(item.Rarity).Color : Color.white;
+            ItemCardUI card = Instantiate(itemCardPrefab, parent);
+            card.Bind(item, rarityColor);
+
+            RectTransform rect = (RectTransform)card.transform;
+            rect.anchorMin = new Vector2(0f, 0f);
+            rect.anchorMax = new Vector2(0f, 1f);
+            rect.pivot = new Vector2(0.5f, 0.5f);
+            rect.sizeDelta = new Vector2(cardWidth, 0f);
+            rect.anchoredPosition = new Vector2(index * stride + cardWidth * 0.5f, 0f);
+            return card;
+        }
+
+        private void BuildLens(IReadOnlyList<ItemData> items, float cardWidth, float cardHeight)
+        {
+            if (!viewport.TryGetComponent(out CanvasGroup stripGroup))
+                stripGroup = viewport.gameObject.AddComponent<CanvasGroup>();
+            stripGroup.alpha = useLens ? outsideAlpha : 1f;
+
+            if (!useLens) return;
+            if (lens == null) lens = new RouletteLens(viewport, lensColor, lensRimColor);
+            lens.Layout(viewport, content, cardHeight * lensSize, lensZoom);
+
+            for (int i = 0; i < items.Count; i++)
+                lensCards.Add(SpawnCard(lens.Content, items[i], i, cardWidth));
         }
 
         public void Play()
@@ -109,17 +138,34 @@ namespace CaseOpening.UI
 
         public void HighlightWinner()
         {
-            if (winnerIndex >= 0 && winnerIndex < spawnedCards.Count && spawnedCards[winnerIndex] != null)
-                spawnedCards[winnerIndex].PlayWinPulse();
+            PulseCard(spawnedCards, winnerIndex);
+            PulseCard(lensCards, winnerIndex);
         }
 
         public void Clear()
         {
             activeTween?.Kill();
             isSpinning = false;
-            for (int i = 0; i < spawnedCards.Count; i++)
-                if (spawnedCards[i] != null) Destroy(spawnedCards[i].gameObject);
-            spawnedCards.Clear();
+            DestroyCards(spawnedCards);
+            DestroyCards(lensCards);
+        }
+
+        // Runs after the tween has moved the strip, so the magnified copy never lags behind.
+        private void LateUpdate()
+        {
+            if (lens != null) lens.Content.anchoredPosition = content.anchoredPosition;
+        }
+
+        private static void PulseCard(List<ItemCardUI> cards, int index)
+        {
+            if (index >= 0 && index < cards.Count && cards[index] != null) cards[index].PlayWinPulse();
+        }
+
+        private static void DestroyCards(List<ItemCardUI> cards)
+        {
+            for (int i = 0; i < cards.Count; i++)
+                if (cards[i] != null) Destroy(cards[i].gameObject);
+            cards.Clear();
         }
 
         private void HandleUpdate()
