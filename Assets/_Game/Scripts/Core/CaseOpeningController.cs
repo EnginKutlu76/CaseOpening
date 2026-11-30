@@ -1,98 +1,198 @@
 using System;
-using System.Collections.Generic;
 using CaseOpening.Data;
 using CaseOpening.Gameplay;
 using CaseOpening.Interfaces;
 using CaseOpening.UI;
+using DG.Tweening;
+using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
 
 namespace CaseOpening.Core
 {
+    // Composition root + game flow: Idle -> ChestOpening -> Spinning -> Result -> (Again | Back).
+    // Rolling, audio, effects and views are separate collaborators.
     public sealed class CaseOpeningController : MonoBehaviour
     {
+        private enum State { Idle, ChestOpening, Spinning, Result }
+
         [Header("Configuration")]
         [SerializeField] private CaseData caseData;
-        [SerializeField, Min(3)] private int rouletteItemCount = 45;
-        [SerializeField, Min(0)] private int winnerIndex = 36;
+        [SerializeField] private RarityStyleData rarityStyles;
+        [SerializeField, Min(10)] private int rouletteItemCount = 45;
+        [SerializeField, Min(1)] private int winnerIndex = 36;
+        [SerializeField, Min(0f)] private float resultDelay = 0.85f;
 
-        [Header("References")]
+        [Header("Views")]
         [SerializeField] private RouletteController rouletteController;
+        [SerializeField] private ResultPanelUI resultPanel;
+        [SerializeField] private CaseOpenEffects effects;
+        [SerializeField] private AudioService audioService;
         [SerializeField] private Button openButton;
         [SerializeField] private Button skipButton;
-        [SerializeField] private ResultPanelUI resultPanel;
+        [SerializeField] private TMP_Text caseName_value;
+        [SerializeField] private Image caseImage;
 
-        private IRandomSource randomSource;
-        private CaseDropService dropService;
+        private IRandomSource random;
+        private IDropService dropService;
         private RouletteGenerator rouletteGenerator;
+        private IAudioService audioPlayer;
         private ItemData currentWinner;
-        private bool opening;
+        private State state;
 
         private void Awake()
         {
-            randomSource = new UnityRandomSource();
-            dropService = new CaseDropService(randomSource);
-            rouletteGenerator = new RouletteGenerator(randomSource);
+            random = new UnityRandomSource();
+            dropService = new CaseDropService(random);
+            rouletteGenerator = new RouletteGenerator(random);
+            audioPlayer = audioService;
 
-            if (rouletteController != null)
-                rouletteController.OnSpinCompleted += HandleSpinCompleted;
+            rouletteController.Initialize(rarityStyles);
+            resultPanel.Initialize(rarityStyles);
 
-            // Runtime listeners only. Do not wire Button OnClick in the Inspector.
-            if (openButton != null) openButton.onClick.AddListener(OpenCase);
-            if (skipButton != null) skipButton.onClick.AddListener(SkipOpening);
+            rouletteController.OnSpinCompleted += HandleSpinCompleted;
+            rouletteController.OnCardPassed += HandleCardPassed;
+            resultPanel.AgainClicked += HandleAgain;
+            resultPanel.BackClicked += HandleBack;
+
+            // Runtime listeners only. Never wire Button OnClick in the Inspector.
+            openButton.onClick.AddListener(OpenCase);
+            skipButton.onClick.AddListener(SkipOpening);
         }
 
         private void Start()
         {
-            if (openButton != null) openButton.interactable = caseData != null;
-            if (skipButton != null) skipButton.gameObject.SetActive(false);
-            if (resultPanel != null) resultPanel.Hide();
+            if (caseData != null)
+            {
+                if (caseName_value != null) caseName_value.text = caseData.DisplayName;
+                if (caseImage != null && caseData.CaseIcon != null) caseImage.sprite = caseData.CaseIcon;
+            }
+            EnterIdle(immediate: true);
         }
+
+        // ---------- Flow ----------
 
         public void OpenCase()
         {
-            if (opening || caseData == null || rouletteController == null) return;
+            if (state != State.Idle || caseData == null) return;
 
+            state = State.ChestOpening;
+            openButton.gameObject.SetActive(false);
+            audioPlayer?.Play(SfxId.Click);
+            audioPlayer?.Play(SfxId.ChestOpen);
+
+            if (effects != null) effects.PlayChestOpen(BeginSpin);
+            else BeginSpin();
+        }
+
+        private void BeginSpin()
+        {
             try
             {
-                opening = true;
                 currentWinner = dropService.Roll(caseData);
                 int safeWinnerIndex = Mathf.Clamp(winnerIndex, 1, rouletteItemCount - 2);
-                IReadOnlyList<ItemData> sequence = rouletteGenerator.CreateSequence(
-                    caseData, currentWinner, rouletteItemCount, safeWinnerIndex);
+                var sequence = rouletteGenerator.CreateSequence(caseData, currentWinner, rouletteItemCount, safeWinnerIndex);
+                float landingOffset = random.Value * 2f - 1f;
 
-                rouletteController.Build(sequence, safeWinnerIndex);
-                if (openButton != null) openButton.interactable = false;
-                if (skipButton != null) skipButton.gameObject.SetActive(true);
-                if (resultPanel != null) resultPanel.Hide();
+                rouletteController.Build(sequence, safeWinnerIndex, landingOffset);
+                effects?.ShowRoulette();
+                skipButton.gameObject.SetActive(true);
+                state = State.Spinning;
+                audioPlayer?.Play(SfxId.SpinStart);
                 rouletteController.Play();
             }
             catch (Exception exception)
             {
-                opening = false;
                 Debug.LogException(exception);
-                if (openButton != null) openButton.interactable = true;
-                if (skipButton != null) skipButton.gameObject.SetActive(false);
+                EnterIdle(immediate: false);
             }
         }
 
-        public void SkipOpening()
+        private void SkipOpening()
         {
-            if (opening) rouletteController?.Skip();
+            if (state != State.Spinning) return;
+            audioPlayer?.Play(SfxId.Click);
+            rouletteController.Skip();
+        }
+
+        private void HandleCardPassed(float progress)
+        {
+            audioPlayer?.Play(SfxId.Tick, Mathf.Lerp(1.25f, 0.85f, progress));
         }
 
         private void HandleSpinCompleted()
         {
-            opening = false;
-            if (skipButton != null) skipButton.gameObject.SetActive(false);
-            if (resultPanel != null) resultPanel.Show(currentWinner);
-            if (openButton != null) openButton.interactable = true;
+            if (state != State.Spinning) return;
+
+            state = State.Result;
+            skipButton.gameObject.SetActive(false);
+
+            RarityStyle style = rarityStyles != null
+                ? rarityStyles.GetStyle(currentWinner.Rarity)
+                : RarityStyle.Default;
+
+            rouletteController.HighlightWinner();
+            effects?.PlayWinBurst(style.Color, style.Intensity);
+            if (style.WinClip != null) audioPlayer?.Play(style.WinClip);
+            else audioPlayer?.Play(SfxId.Win);
+
+            DOVirtual.DelayedCall(resultDelay, ShowResult).SetLink(gameObject);
+        }
+
+        private void ShowResult()
+        {
+            if (state == State.Result) resultPanel.Show(currentWinner);
+        }
+
+        private void HandleAgain()
+        {
+            if (state != State.Result) return;
+            audioPlayer?.Play(SfxId.Again);
+            resultPanel.Hide();
+            BeginSpin();
+        }
+
+        private void HandleBack()
+        {
+            if (state != State.Result) return;
+            audioPlayer?.Play(SfxId.Back);
+            resultPanel.Hide();
+            EnterIdle(immediate: false);
+        }
+
+        private void EnterIdle(bool immediate)
+        {
+            state = State.Idle;
+            rouletteController.Clear();
+            resultPanel.Hide();
+            skipButton.gameObject.SetActive(false);
+            openButton.gameObject.SetActive(true);
+            openButton.interactable = caseData != null;
+
+            if (effects == null) return;
+            if (immediate)
+            {
+                effects.SetIdleImmediate();
+            }
+            else
+            {
+                effects.HideRoulette();
+                effects.ShowCase();
+            }
         }
 
         private void OnDestroy()
         {
             if (rouletteController != null)
+            {
                 rouletteController.OnSpinCompleted -= HandleSpinCompleted;
+                rouletteController.OnCardPassed -= HandleCardPassed;
+            }
+            if (resultPanel != null)
+            {
+                resultPanel.AgainClicked -= HandleAgain;
+                resultPanel.BackClicked -= HandleBack;
+            }
             if (openButton != null) openButton.onClick.RemoveListener(OpenCase);
             if (skipButton != null) skipButton.onClick.RemoveListener(SkipOpening);
         }
@@ -102,17 +202,21 @@ namespace CaseOpening.Core
         {
             if (rouletteController == null) rouletteController = GetComponentInChildren<RouletteController>(true);
             if (resultPanel == null) resultPanel = GetComponentInChildren<ResultPanelUI>(true);
+            if (effects == null) effects = GetComponentInChildren<CaseOpenEffects>(true);
+            if (audioService == null) audioService = GetComponent<AudioService>();
 
-            Button[] buttons = GetComponentsInChildren<Button>(true);
-            foreach (Button button in buttons)
+            foreach (Button button in GetComponentsInChildren<Button>(true))
             {
                 string buttonName = button.name.ToLowerInvariant();
                 if (openButton == null && buttonName.Contains("open")) openButton = button;
                 if (skipButton == null && buttonName.Contains("skip")) skipButton = button;
             }
+            foreach (TMP_Text text in GetComponentsInChildren<TMP_Text>(true))
+                if (caseName_value == null && text.name.Contains("case_name")) caseName_value = text;
+            foreach (Image image in GetComponentsInChildren<Image>(true))
+                if (caseImage == null && image.name == "ui_image_case") caseImage = image;
 
-            rouletteItemCount = Mathf.Max(3, rouletteItemCount);
-            winnerIndex = Mathf.Clamp(winnerIndex, 1, rouletteItemCount - 2);
+            winnerIndex = Mathf.Clamp(winnerIndex, 1, Mathf.Max(1, rouletteItemCount - 2));
         }
 #endif
     }

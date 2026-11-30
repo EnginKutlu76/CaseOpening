@@ -1,0 +1,10 @@
+{
+    "name": "CaseOpening.Tests",
+    "rootNamespace": "CaseOpening.Tests",
+    "references": ["UnityEngine.TestRunner", "UnityEditor.TestRunner", "CaseOpening.Logic"],
+    "includePlatforms": ["Editor"],
+    "overrideReferences": true,
+    "precompiledReferences": ["nunit.framework.dll"],
+    "autoReferenced": false,
+    "defineConstraints": ["UNITY_INCLUDE_TESTS"]
+}

@@ -5,7 +5,7 @@ using CaseOpening.Interfaces;
 namespace CaseOpening.Gameplay
 {
     // Pure gameplay service: does not depend on MonoBehaviour, UI or animation.
-    public sealed class CaseDropService
+    public sealed class CaseDropService : IDropService
     {
         private readonly IRandomSource random;
 
@@ -24,9 +24,8 @@ namespace CaseOpening.Gameplay
             float totalWeight = 0f;
             for (int i = 0; i < drops.Count; i++)
             {
-                CaseDropEntry entry = drops[i];
-                if (entry == null || entry.Item == null || entry.Weight <= 0f) continue;
-                totalWeight += entry.Weight;
+                if (!IsValid(drops[i])) continue;
+                totalWeight += drops[i].Weight;
             }
 
             if (totalWeight <= 0f)
@@ -36,21 +35,19 @@ namespace CaseOpening.Gameplay
             float cumulative = 0f;
             for (int i = 0; i < drops.Count; i++)
             {
-                CaseDropEntry entry = drops[i];
-                if (entry == null || entry.Item == null || entry.Weight <= 0f) continue;
-                cumulative += entry.Weight;
-                if (roll < cumulative) return entry.Item;
+                if (!IsValid(drops[i])) continue;
+                cumulative += drops[i].Weight;
+                if (roll < cumulative) return drops[i].Item;
             }
 
-            // Protects against floating-point edge cases when random.Value is exactly 1.
+            // Floating-point edge case (random.Value == 1): return the last valid entry.
             for (int i = drops.Count - 1; i >= 0; i--)
-            {
-                CaseDropEntry entry = drops[i];
-                if (entry != null && entry.Item != null && entry.Weight > 0f)
-                    return entry.Item;
-            }
+                if (IsValid(drops[i])) return drops[i].Item;
 
             throw new InvalidOperationException("Unable to resolve case drop.");
         }
+
+        private static bool IsValid(CaseDropEntry entry) =>
+            entry != null && entry.Item != null && entry.Weight > 0f;
     }
 }

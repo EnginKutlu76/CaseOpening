@@ -5,7 +5,8 @@ using CaseOpening.Interfaces;
 
 namespace CaseOpening.Gameplay
 {
-    // Creates presentation-only filler entries. The actual winner comes from CaseDropService.
+    // Creates presentation-only filler entries (weighted like the real drops, so rare
+    // items stay rare on the strip). The actual winner comes from IDropService.
     public sealed class RouletteGenerator
     {
         private readonly IRandomSource random;
@@ -22,21 +23,37 @@ namespace CaseOpening.Gameplay
             if (count < 3) throw new ArgumentOutOfRangeException(nameof(count));
             if (winnerIndex < 0 || winnerIndex >= count) throw new ArgumentOutOfRangeException(nameof(winnerIndex));
 
-            var validItems = new List<ItemData>();
+            var items = new List<ItemData>();
+            var weights = new List<float>();
+            float total = 0f;
             foreach (CaseDropEntry entry in caseData.Drops)
             {
-                if (entry != null && entry.Item != null && entry.Weight > 0f)
-                    validItems.Add(entry.Item);
+                if (entry == null || entry.Item == null || entry.Weight <= 0f) continue;
+                items.Add(entry.Item);
+                weights.Add(entry.Weight);
+                total += entry.Weight;
             }
 
-            if (validItems.Count == 0)
+            if (items.Count == 0)
                 throw new InvalidOperationException("Case has no valid items for roulette presentation.");
 
             var sequence = new List<ItemData>(count);
             for (int i = 0; i < count; i++)
-                sequence.Add(i == winnerIndex ? winner : validItems[random.Range(0, validItems.Count)]);
+                sequence.Add(i == winnerIndex ? winner : PickWeighted(items, weights, total));
 
             return sequence;
+        }
+
+        private ItemData PickWeighted(List<ItemData> items, List<float> weights, float total)
+        {
+            float roll = random.Value * total;
+            float cumulative = 0f;
+            for (int i = 0; i < items.Count; i++)
+            {
+                cumulative += weights[i];
+                if (roll < cumulative) return items[i];
+            }
+            return items[items.Count - 1];
         }
     }
 }

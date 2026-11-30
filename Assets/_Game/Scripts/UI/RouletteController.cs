@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using CaseOpening.Data;
+using CaseOpening.Interfaces;
 using DG.Tweening;
 using UnityEngine;
 
@@ -12,55 +13,77 @@ namespace CaseOpening.UI
         [SerializeField] private RectTransform content;
         [SerializeField] private ItemCardUI itemCardPrefab;
         [SerializeField] private RectTransform viewport;
-        [SerializeField, Min(80f)] private float cardWidth = 180f;
-        [SerializeField, Min(0f)] private float spacing = 12f;
+        [SerializeField, Range(0.5f, 1.5f)] private float cardAspect = 0.9f;   // width / height
+        [SerializeField, Range(0f, 0.3f)] private float spacingRatio = 0.06f;  // of card width
 
         [Header("Animation")]
-        [SerializeField, Min(1f)] private float spinDuration = 7f;
-        [SerializeField] private Ease spinEase = Ease.OutCubic;
+        [SerializeField, Min(1f)] private float spinDuration = 6.5f;
+        [SerializeField] private Ease spinEase = Ease.OutQuart;
+        [SerializeField, Range(0f, 0.5f)] private float maxLandingOffset = 0.4f; // of card width
 
         private readonly List<ItemCardUI> spawnedCards = new List<ItemCardUI>();
+        private IRarityStyleProvider styles;
         private Tween activeTween;
+        private float startX;
         private float targetX;
+        private float stride;
+        private float viewportCenter;
+        private int lastTickIndex;
+        private int winnerIndex;
         private bool isSpinning;
 
         public event Action OnSpinCompleted;
+        // Raised every time a card crosses the indicator. Argument: spin progress 0..1.
+        public event Action<float> OnCardPassed;
         public bool IsSpinning => isSpinning;
 
-        public void Build(IReadOnlyList<ItemData> items, int winnerIndex)
+        public void Initialize(IRarityStyleProvider styleProvider) => styles = styleProvider;
+
+        // landingOffset is -1..1: where inside the winning card the strip stops.
+        public void Build(IReadOnlyList<ItemData> items, int winner, float landingOffset)
         {
             if (content == null || viewport == null || itemCardPrefab == null)
                 throw new InvalidOperationException("Roulette references are not assigned.");
             if (items == null || items.Count == 0)
                 throw new ArgumentException("Roulette items are required.", nameof(items));
-            if (winnerIndex < 0 || winnerIndex >= items.Count)
-                throw new ArgumentOutOfRangeException(nameof(winnerIndex));
+            if (winner < 0 || winner >= items.Count)
+                throw new ArgumentOutOfRangeException(nameof(winner));
 
-            ClearCards();
-            float stride = cardWidth + spacing;
+            Clear();
+            Canvas.ForceUpdateCanvases();
+
+            float cardHeight = viewport.rect.height;
+            float cardWidth = Mathf.Max(1f, cardHeight * cardAspect);
+            stride = cardWidth * (1f + spacingRatio);
+            viewportCenter = viewport.rect.width * 0.5f;
+            winnerIndex = winner;
 
             for (int i = 0; i < items.Count; i++)
             {
+                Color rarityColor = styles != null ? styles.GetStyle(items[i].Rarity).Color : Color.white;
                 ItemCardUI card = Instantiate(itemCardPrefab, content);
-                card.Bind(items[i]);
+                card.Bind(items[i], rarityColor);
 
                 RectTransform rect = (RectTransform)card.transform;
-                rect.anchorMin = rect.anchorMax = new Vector2(0f, 0.5f);
+                rect.anchorMin = new Vector2(0f, 0f);
+                rect.anchorMax = new Vector2(0f, 1f);
                 rect.pivot = new Vector2(0.5f, 0.5f);
-                rect.sizeDelta = new Vector2(cardWidth, rect.sizeDelta.y);
+                rect.sizeDelta = new Vector2(cardWidth, 0f);
                 rect.anchoredPosition = new Vector2(i * stride + cardWidth * 0.5f, 0f);
                 spawnedCards.Add(card);
             }
 
-            content.anchorMin = new Vector2(0f, 0.5f);
-            content.anchorMax = new Vector2(0f, 0.5f);
+            content.anchorMin = new Vector2(0f, 0f);
+            content.anchorMax = new Vector2(0f, 1f);
             content.pivot = new Vector2(0f, 0.5f);
+            content.sizeDelta = new Vector2(items.Count * stride, 0f);
             content.anchoredPosition = Vector2.zero;
-            content.sizeDelta = new Vector2(items.Count * stride, content.sizeDelta.y);
 
-            float viewportCenter = viewport.rect.width * 0.5f;
-            float winnerCenter = winnerIndex * stride + cardWidth * 0.5f;
-            targetX = viewportCenter - winnerCenter;
+            float winnerCenter = winner * stride + cardWidth * 0.5f;
+            float offsetPixels = Mathf.Clamp(landingOffset, -1f, 1f) * maxLandingOffset * cardWidth;
+            startX = 0f;
+            targetX = viewportCenter - winnerCenter + offsetPixels;
+            lastTickIndex = CardIndexAt(startX);
         }
 
         public void Play()
@@ -71,7 +94,9 @@ namespace CaseOpening.UI
             activeTween?.Kill();
             activeTween = content.DOAnchorPosX(targetX, spinDuration)
                 .SetEase(spinEase)
-                .OnComplete(CompleteSpin);
+                .OnUpdate(HandleUpdate)
+                .OnComplete(CompleteSpin)
+                .SetLink(gameObject);
         }
 
         public void Skip()
@@ -82,13 +107,13 @@ namespace CaseOpening.UI
             CompleteSpin();
         }
 
-        private void CompleteSpin()
+        public void HighlightWinner()
         {
-            isSpinning = false;
-            OnSpinCompleted?.Invoke();
+            if (winnerIndex >= 0 && winnerIndex < spawnedCards.Count && spawnedCards[winnerIndex] != null)
+                spawnedCards[winnerIndex].PlayWinPulse();
         }
 
-        private void ClearCards()
+        public void Clear()
         {
             activeTween?.Kill();
             isSpinning = false;
@@ -97,17 +122,31 @@ namespace CaseOpening.UI
             spawnedCards.Clear();
         }
 
-        private void OnDestroy()
+        private void HandleUpdate()
         {
-            activeTween?.Kill();
+            float x = content.anchoredPosition.x;
+            int index = CardIndexAt(x);
+            if (index == lastTickIndex) return;
+
+            lastTickIndex = index;
+            OnCardPassed?.Invoke(Mathf.InverseLerp(startX, targetX, x));
         }
+
+        private int CardIndexAt(float contentX) => Mathf.FloorToInt((viewportCenter - contentX) / stride);
+
+        private void CompleteSpin()
+        {
+            isSpinning = false;
+            OnSpinCompleted?.Invoke();
+        }
+
+        private void OnDestroy() => activeTween?.Kill();
 
 #if UNITY_EDITOR
         private void OnValidate()
         {
-            if (content == null) content = transform.Find("ui_panel_roulette_viewport/ui_panel_roulette_content") as RectTransform;
-            if (viewport == null) viewport = transform.Find("ui_panel_roulette_viewport") as RectTransform;
-            cardWidth = Mathf.Max(80f, cardWidth);
+            if (content == null) content = transform.Find("ui_viewport_roulette/ui_content_roulette") as RectTransform;
+            if (viewport == null) viewport = transform.Find("ui_viewport_roulette") as RectTransform;
             spinDuration = Mathf.Max(1f, spinDuration);
         }
 #endif

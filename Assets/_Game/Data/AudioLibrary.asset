@@ -1,0 +1,36 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 10656a0bc06fd1447afd8f9788c3ba04, type: 3}
+  m_Name: AudioLibrary
+  m_EditorClassIdentifier: Assembly-CSharp::CaseOpening.Data.AudioLibrary
+  entries:
+  - id: 0
+    clip: {fileID: 8300000, guid: 0744dafe53838db47acb127fa148d064, type: 3}
+    volume: 0.9
+  - id: 1
+    clip: {fileID: 8300000, guid: cf1002d4d9c3a0e4e85ec5fdbcf80c44, type: 3}
+    volume: 1
+  - id: 2
+    clip: {fileID: 8300000, guid: 2ed305670e129754e9c297e6bba3a523, type: 3}
+    volume: 0.8
+  - id: 3
+    clip: {fileID: 8300000, guid: af2f9658a7397e848afa692f38a7ab8c, type: 3}
+    volume: 0.55
+  - id: 4
+    clip: {fileID: 8300000, guid: 4690dfd68cdb5614fa63221693393351, type: 3}
+    volume: 1
+  - id: 5
+    clip: {fileID: 8300000, guid: 616215c0f37e2754da83858c36c58b13, type: 3}
+    volume: 0.9
+  - id: 6
+    clip: {fileID: 8300000, guid: 6aa76637ec8f1cb48aa696616fd850a6, type: 3}
+    volume: 0.9

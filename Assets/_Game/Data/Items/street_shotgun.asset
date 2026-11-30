@@ -1,0 +1,19 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 1b9fae60c7f5e2a4babd6995e00bcf7c, type: 3}
+  m_Name: street_shotgun
+  m_EditorClassIdentifier: Assembly-CSharp::CaseOpening.Data.ItemData
+  itemId: street_shotgun
+  displayName: Street Shotgun
+  rarity: 2
+  icon: {fileID: 21300000, guid: 6f9b6c5354a904744bd6c3a0fbdbbe96, type: 3}
+  marketValue: 1.9
