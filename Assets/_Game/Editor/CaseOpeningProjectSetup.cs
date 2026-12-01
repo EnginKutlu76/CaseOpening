@@ -193,7 +193,7 @@ public static class CaseOpeningProjectSetup
         var caseData = GetOrCreate<CaseData>(CasePath);
         var caseSo = new SerializedObject(caseData);
         caseSo.FindProperty("caseId").stringValue = "glove_case";
-        caseSo.FindProperty("displayName").stringValue = "GLOVE CASE";
+        caseSo.FindProperty("displayName").stringValue = "GOLD CASE";
         caseSo.FindProperty("caseIcon").objectReferenceValue = CaseOpeningUILayoutBuilder.LoadSprite("UI_icon_chest_gold_nolight");
         caseSo.FindProperty("openingPrice").floatValue = 2.49f;
 

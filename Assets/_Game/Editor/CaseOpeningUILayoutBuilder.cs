@@ -63,9 +63,6 @@ public static class CaseOpeningUILayoutBuilder
         if (canvas.GetComponent<GraphicRaycaster>() == null) canvas.gameObject.AddComponent<GraphicRaycaster>();
 
         EnsureEventSystem();
-        GameObject model = GameObject.Find("model");
-        if (model != null) model.SetActive(false); // 3D chest is replaced by the UI chest.
-
         Transform root = canvas.transform;
 
         // ---- Background ----
@@ -160,6 +157,16 @@ public static class CaseOpeningUILayoutBuilder
         var effects = main.gameObject.AddComponent<CaseOpenEffects>();
         Wire(effects, ("caseGroup", caseGroup), ("rouletteGroup", rouletteGroup), ("caseVisual", caseEffects),
             ("caseGlow", caseGlow), ("flashImage", flash), ("shakeTarget", main));
+
+        // 3D chest (falls back to the flat image when the scene has no CaseRoot).
+        GameObject case3DRoot = GameObject.Find("CaseRoot");
+        if (case3DRoot != null)
+        {
+            var case3D = caseEffects.gameObject.AddComponent<Case3DView>();
+            Wire(case3D, ("caseRoot", case3DRoot.transform), ("lid", case3DRoot.transform.Find("Case_Top")),
+                ("latch", case3DRoot.transform.Find("Fastener")),
+                ("flatImage", caseImage));
+        }
 
         var roulette = rouletteGroupRect.gameObject.AddComponent<RouletteController>();
         Wire(roulette, ("content", content), ("itemCardPrefab", cardPrefab), ("viewport", viewport));

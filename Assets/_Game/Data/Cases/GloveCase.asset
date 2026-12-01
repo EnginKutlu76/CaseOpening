@@ -13,7 +13,7 @@ MonoBehaviour:
   m_Name: GloveCase
   m_EditorClassIdentifier: Assembly-CSharp::CaseOpening.Data.CaseData
   caseId: glove_case
-  displayName: GLOVE CASE
+  displayName: GOLD CASE
   caseIcon: {fileID: 21300000, guid: bde89d0a548a53d4bad0d4a2f1e32c7f, type: 3}
   openingPrice: 2.49
   drops:

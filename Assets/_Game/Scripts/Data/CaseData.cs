@@ -7,7 +7,7 @@ namespace CaseOpening.Data
     public sealed class CaseData : ScriptableObject
     {
         [SerializeField] private string caseId;
-        [SerializeField] private string displayName = "Glove Case";
+        [SerializeField] private string displayName = "Gold Case";
         [SerializeField] private Sprite caseIcon;
         [SerializeField, Min(0f)] private float openingPrice;
         [SerializeField] private List<CaseDropEntry> drops = new List<CaseDropEntry>();

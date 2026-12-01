@@ -26,10 +26,15 @@ namespace CaseOpening.UI
         private Tween idleSpinTween;
         private Sequence openSequence;
         private Vector2 caseBasePosition;
+        private Case3DView case3D;
 
         private void Awake()
         {
-            if (caseVisual != null) caseBasePosition = caseVisual.anchoredPosition;
+            if (caseVisual != null)
+            {
+                caseBasePosition = caseVisual.anchoredPosition;
+                case3D = caseVisual.GetComponent<Case3DView>();
+            }
             if (flashImage != null) SetAlpha(flashImage, 0f);
         }
 
@@ -85,6 +90,7 @@ namespace CaseOpening.UI
                 seq.Join(caseVisual.DOPunchScale(Vector3.one * 0.12f, 0.75f, 8, 0.6f));
             }
             if (caseGlow != null) seq.Join(caseGlow.DOFade(1f, 0.75f));
+            if (case3D != null && case3D.CanOpenLid) seq.Append(case3D.CreateOpenTween(0.75f));
 
             if (flashImage != null) seq.Append(flashImage.DOFade(0.95f, 0.1f));
             if (caseVisual != null) seq.Join(caseVisual.DOScale(1.6f, 0.25f).SetEase(Ease.OutQuad));
@@ -145,6 +151,7 @@ namespace CaseOpening.UI
         {
             StopIdle();
             openSequence?.Kill();
+            if (case3D != null) case3D.ResetLid();
             if (caseVisual != null)
             {
                 caseVisual.DOKill();
