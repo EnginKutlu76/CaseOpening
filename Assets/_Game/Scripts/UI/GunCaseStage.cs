@@ -226,8 +226,8 @@ namespace CaseOpening.UI
             seq.Insert(burstTime, DOTween.To(() => focus, v => focus = v, showFocus, 1.2f).SetEase(Ease.OutCubic));
             seq.Insert(burstTime, DOTween.To(() => viewHeight, v => viewHeight = v, showViewHeight, 1.2f).SetEase(Ease.OutCubic));
             seq.Insert(burstTime, DOTween.To(() => swayWeight, v => swayWeight = v, 0.35f, 1.2f));
-            seq.Insert(burstTime, DOTween.To(() => rimLight.intensity, v => rimLight.intensity = v, 7f, 0.15f));
-            seq.Insert(burstTime + 0.15f, DOTween.To(() => rimLight.intensity, v => rimLight.intensity = v, 2.5f, 0.9f));
+            seq.Insert(burstTime, DOTween.To(() => rimLight.intensity, v => rimLight.intensity = v, 12f, 0.12f));
+            seq.Insert(burstTime + 0.12f, DOTween.To(() => rimLight.intensity, v => rimLight.intensity = v, 2.5f, 0.9f));
 
             // The chest drops out of the frame.
             seq.Insert(burstTime + 0.15f, caseRoot.DOMove(caseHome + Vector3.down * (caseHeight * 2.4f), 0.75f).SetEase(Ease.InBack));

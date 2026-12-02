@@ -40,6 +40,7 @@ namespace CaseOpening.Core
         private Image glow;
         private GunCaseStage stage;
         private FireworksUI fireworks;
+        private GunCaseFlair flair;
         private TMP_Text titleText;
         private TMP_Text nameText;
         private TMP_Text rarityText;
@@ -116,6 +117,7 @@ namespace CaseOpening.Core
             ((RectTransform)stage.transform).anchoredPosition = StagePosition;
 
             fireworks = FireworksUI.Create(root, root.childCount);
+            flair = GunCaseFlair.Create(root, StagePosition + new Vector2(0f, 40f));
 
             openButton = UiClone.CloneButton(openTemplate, root, "ui_button_gun_open", "OPEN CASE", OpenSize, OpenPosition);
             // Created after the button on purpose: later siblings draw on top, so the title is never hidden by it.
@@ -218,6 +220,8 @@ namespace CaseOpening.Core
             titleText.gameObject.SetActive(false);
             StopGlow();
             SetGlowAlpha(0.2f);
+            flair.Stop();
+            flair.StartCharge(currentStyle.Color);
             audioPlayer?.Play(SfxId.Click);
             audioPlayer?.Play(SfxId.ChestOpen);
 
@@ -231,6 +235,7 @@ namespace CaseOpening.Core
 
             effects?.PlayWinBurst(currentStyle.Color, Mathf.Max(0.5f, currentStyle.Intensity));
             fireworks?.Launch(stage.transform.position);
+            flair.Burst(currentStyle.Color, currentStyle.Intensity);
 
             if (currentStyle.WinClip != null) audioPlayer?.Play(currentStyle.WinClip);
             else audioPlayer?.Play(SfxId.Win);
@@ -256,6 +261,8 @@ namespace CaseOpening.Core
             rarityText.text = current.Rarity.ToString().ToUpperInvariant();
             rarityText.color = currentStyle.Color;
             priceText.text = FormatPrice(0f);
+
+            flair.StartTwinkle(currentStyle.Color, currentStyle.Intensity);
 
             revealGroup.gameObject.SetActive(true);
             revealGroup.alpha = 0f;
@@ -312,6 +319,7 @@ namespace CaseOpening.Core
 
         private void HideReveal()
         {
+            flair?.Stop();
             priceTween?.Kill();
             revealGroup.DOKill();
             revealGroup.alpha = 0f;
