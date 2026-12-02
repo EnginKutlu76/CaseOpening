@@ -73,6 +73,7 @@ namespace CaseOpening.UI
             text.fontSizeMax = fontSize;
             text.fontSizeMin = fontSize * 0.4f;
             text.color = color;
+            text.alignment = TextAlignmentOptions.Center; // the template may be bottom/top aligned, which pushes the text out of its box
             text.raycastTarget = false;
             return text;
         }

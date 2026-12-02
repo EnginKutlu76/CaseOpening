@@ -18,7 +18,7 @@ MonoBehaviour:
   weapons:
   - displayName: RGD-5 Grenade
     rarity: 1
-    prefab: {fileID: 100100000, guid: 810a17a93c34c004587654d3c0ccd1d9, type: 3}
+    prefab: {fileID: 919132149155446097, guid: 810a17a93c34c004587654d3c0ccd1d9, type: 3}
     material: {fileID: 2100000, guid: d71d2a1f73014a2d8847d095096546bf, type: 2}
     marketValue: 4.2
     weight: 40
@@ -27,7 +27,7 @@ MonoBehaviour:
     sizeMultiplier: 0.55
   - displayName: Colt M1911
     rarity: 2
-    prefab: {fileID: 100100000, guid: 4710922d39db9c1419048cc5d0d3a69b, type: 3}
+    prefab: {fileID: 919132149155446097, guid: 4710922d39db9c1419048cc5d0d3a69b, type: 3}
     material: {fileID: 2100000, guid: cb76a97adc794fb1a0a75c51735fd9bc, type: 2}
     marketValue: 38.5
     weight: 35
@@ -36,7 +36,7 @@ MonoBehaviour:
     sizeMultiplier: 0.8
   - displayName: Sci-Fi SMG
     rarity: 5
-    prefab: {fileID: 100100000, guid: 69e6666e0d098164dbc3b6944bbd6bac, type: 3}
+    prefab: {fileID: 919132149155446097, guid: 69e6666e0d098164dbc3b6944bbd6bac, type: 3}
     material: {fileID: 2100000, guid: 6f37a66afdb24f8eba9c13cefc53a717, type: 2}
     marketValue: 212
     weight: 12

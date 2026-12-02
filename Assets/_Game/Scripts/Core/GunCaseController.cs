@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using System.Globalization;
 using CaseOpening.Data;
 using CaseOpening.Interfaces;
@@ -5,6 +6,7 @@ using CaseOpening.UI;
 using DG.Tweening;
 using TMPro;
 using UnityEngine;
+using UnityEngine.EventSystems;
 using UnityEngine.UI;
 
 namespace CaseOpening.Core
@@ -18,6 +20,13 @@ namespace CaseOpening.Core
 
         private static readonly Vector2 StageSize = new Vector2(1400f, 900f);
         private static readonly Vector2 StagePosition = new Vector2(0f, 60f);
+
+        // Idle layout (anchored to the screen center). The title sits fully above the button: no overlap.
+        // title: y -285 +-45  -> spans -330 .. -240      button: y -420 +-70 -> spans -490 .. -350
+        private static readonly Vector2 TitleSize = new Vector2(760f, 90f);
+        private static readonly Vector2 TitlePosition = new Vector2(0f, -285f);
+        private static readonly Vector2 OpenSize = new Vector2(560f, 140f);
+        private static readonly Vector2 OpenPosition = new Vector2(0f, -420f);
 
         private CaseOpeningController gold;
         private GunCaseData data;
@@ -108,10 +117,11 @@ namespace CaseOpening.Core
 
             fireworks = FireworksUI.Create(root, root.childCount);
 
+            openButton = UiClone.CloneButton(openTemplate, root, "ui_button_gun_open", "OPEN CASE", OpenSize, OpenPosition);
+            // Created after the button on purpose: later siblings draw on top, so the title is never hidden by it.
             titleText = UiClone.CloneText(textTemplate, root, "ui_text_gun_case_name", data.DisplayName, 56, Color.white,
-                new Vector2(760f, 90f), new Vector2(0f, -330f));
-            openButton = UiClone.CloneButton(openTemplate, root, "ui_button_gun_open", "OPEN CASE",
-                new Vector2(560f, 150f), new Vector2(0f, -400f));
+                TitleSize, TitlePosition);
+            openButton.interactable = true;
 
             RectTransform reveal = UiClone.NewRect(root, "ui_group_gun_reveal");
             UiClone.Stretch(reveal);
@@ -153,6 +163,9 @@ namespace CaseOpening.Core
             if (!built) return;
             bool canSwitch = gold.IsIdle && (mode == 0 || state == State.Idle);
             tabs.SetAvailable(canSwitch, Time.unscaledDeltaTime);
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+            ReportBlockedClick();
+#endif
         }
 
         private void SelectMode(int newMode)
@@ -186,12 +199,16 @@ namespace CaseOpening.Core
 
         private void Open()
         {
-            if (state != State.Idle) return;
+            if (state != State.Idle)
+            {
+                Debug.LogWarning("Gun case: OPEN ignored, state is " + state + " (expected Idle).");
+                return;
+            }
 
             current = data.Roll(random);
             if (current == null)
             {
-                Debug.LogWarning("Gun case has no weapon that can drop. Check GunCaseData.");
+                Debug.LogError("Gun case: no weapon can drop, so OPEN does nothing. " + DescribeWeapons());
                 return;
             }
             currentStyle = data.RarityStyles != null ? data.RarityStyles.GetStyle(current.Rarity) : RarityStyle.Default;
@@ -317,6 +334,71 @@ namespace CaseOpening.Core
             c.a = alpha;
             glow.color = c;
         }
+
+        private string DescribeWeapons()
+        {
+            var sb = new System.Text.StringBuilder("GunCaseData weapons: ");
+            for (int i = 0; i < data.Weapons.Count; i++)
+            {
+                GunCaseData.Weapon w = data.Weapons[i];
+                if (w == null) { sb.Append("[#" + i + " is empty] "); continue; }
+                sb.Append("[" + w.DisplayName + ": prefab " + (w.Prefab != null ? "ok" : "MISSING") + ", weight " + w.Weight + "] ");
+            }
+            sb.Append("A weapon needs a prefab (the FBX/prefab must exist in the project) and weight > 0.");
+            return sb.ToString();
+        }
+
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+        // Editor/dev builds only: if you click OPEN and another UI object catches the click, say which one.
+        private static readonly List<RaycastResult> hitBuffer = new List<RaycastResult>();
+
+        private void ReportBlockedClick()
+        {
+            if (mode != 1 || state != State.Idle || EventSystem.current == null) return;
+            if (!TryGetPointerDown(out Vector2 screenPosition)) return;
+
+            Canvas canvas = root.GetComponentInParent<Canvas>();
+            Camera cam = canvas != null && canvas.renderMode != RenderMode.ScreenSpaceOverlay ? canvas.worldCamera : null;
+            if (!RectTransformUtility.RectangleContainsScreenPoint((RectTransform)openButton.transform, screenPosition, cam)) return;
+
+            var pointer = new PointerEventData(EventSystem.current) { position = screenPosition };
+            hitBuffer.Clear();
+            EventSystem.current.RaycastAll(pointer, hitBuffer);
+            if (hitBuffer.Count == 0)
+            {
+                Debug.LogWarning("Gun case: the OPEN button is not receiving raycasts (no UI hit under the pointer).");
+                return;
+            }
+
+            Transform top = hitBuffer[0].gameObject.transform;
+            if (top.IsChildOf(openButton.transform)) return; // the button itself got the click, all good
+
+            string path = top.name;
+            for (Transform t = top.parent; t != null; t = t.parent) path = t.name + "/" + path;
+            Debug.LogWarning("Gun case: a click on OPEN was caught by '" + path + "'. " +
+                             "Turn off Raycast Target on that object (or move it below the gun case in the Hierarchy).");
+        }
+
+        private static bool TryGetPointerDown(out Vector2 position)
+        {
+#if ENABLE_INPUT_SYSTEM
+            var mouse = UnityEngine.InputSystem.Mouse.current;
+            if (mouse != null && mouse.leftButton.wasPressedThisFrame)
+            {
+                position = mouse.position.ReadValue();
+                return true;
+            }
+#elif ENABLE_LEGACY_INPUT_MANAGER
+            if (Input.GetMouseButtonDown(0))
+            {
+                position = Input.mousePosition;
+                return true;
+            }
+#endif
+            position = default;
+            return false;
+        }
+#endif
 
         private static string FormatPrice(float value) =>
             value.ToString("F2", CultureInfo.InvariantCulture) + " $";

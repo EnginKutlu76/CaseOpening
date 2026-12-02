@@ -221,7 +221,7 @@ namespace CaseOpening.UI
                 onBurst?.Invoke();
             });
             seq.Insert(burstTime, weaponHolder.DOMove(showFocus, 1.1f).SetEase(Ease.OutCubic));
-            seq.Insert(burstTime, weaponHolder.DOScale(weaponFinalScale, 0.9f).SetEase(Ease.OutBack));
+            seq.Insert(burstTime, weaponHolder.DOScale(weaponFinalScale, 1.2f).SetEase(Ease.InOutCubic)); // slow start: the camera zooms out first, no overshoot
             seq.Insert(burstTime, weaponSpin.DOLocalRotate(new Vector3(0f, 540f, 0f), 1.3f, RotateMode.FastBeyond360).SetEase(Ease.OutCubic));
             seq.Insert(burstTime, DOTween.To(() => focus, v => focus = v, showFocus, 1.2f).SetEase(Ease.OutCubic));
             seq.Insert(burstTime, DOTween.To(() => viewHeight, v => viewHeight = v, showViewHeight, 1.2f).SetEase(Ease.OutCubic));
@@ -314,7 +314,7 @@ namespace CaseOpening.UI
             weaponHolder = new GameObject("weapon_holder").transform;
             weaponHolder.SetParent(worldRoot, false);
             weaponHolder.SetPositionAndRotation(caseCenter, Quaternion.Euler(10f, 0f, -7f));
-            weaponHolder.localScale = Vector3.one * weaponFinalScale * 0.15f;
+            weaponHolder.localScale = Vector3.one * weaponFinalScale * 0.06f;
 
             weaponSpin = new GameObject("weapon_spin").transform;
             weaponSpin.SetParent(weaponHolder, false);
