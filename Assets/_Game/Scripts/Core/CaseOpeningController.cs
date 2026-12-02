@@ -70,6 +70,22 @@ namespace CaseOpening.Core
             EnterIdle(immediate: true);
         }
 
+        public bool IsIdle => state == State.Idle;
+        public string DisplayName => caseData != null ? caseData.DisplayName : "CASE";
+
+        // Lets another case take over the screen. Only works while idle.
+        public void SetVisible(bool visible)
+        {
+            if (state != State.Idle) return;
+            if (visible)
+            {
+                EnterIdle(immediate: false);
+                return;
+            }
+            effects?.HideCase();
+            openButton.gameObject.SetActive(false);
+        }
+
         // ---------- Flow ----------
 
         public void OpenCase()

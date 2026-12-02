@@ -59,8 +59,15 @@ namespace CaseOpening.UI
             PlayIdle();
         }
 
+        public void HideCase()
+        {
+            StopIdle();
+            if (caseGroup != null) caseGroup.gameObject.SetActive(false);
+        }
+
         public void ShowCase()
         {
+            if (caseGroup != null) caseGroup.gameObject.SetActive(true);
             ResetCaseVisual();
             if (caseGroup != null)
             {

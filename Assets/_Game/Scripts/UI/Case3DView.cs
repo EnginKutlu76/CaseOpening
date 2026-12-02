@@ -150,6 +150,17 @@ namespace CaseOpening.UI
             }
         }
 
+        // The preview camera only renders while the chest is on screen.
+        private void OnEnable()
+        {
+            if (previewCamera != null) previewCamera.enabled = true;
+        }
+
+        private void OnDisable()
+        {
+            if (previewCamera != null) previewCamera.enabled = false;
+        }
+
         private void OnDestroy()
         {
             if (lid != null) lid.DOKill();
