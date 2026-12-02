@@ -27,6 +27,7 @@ namespace CaseOpening.UI
         private Sequence openSequence;
         private Vector2 caseBasePosition;
         private Case3DView case3D;
+        private FireworksUI fireworks;
 
         private void Awake()
         {
@@ -36,6 +37,16 @@ namespace CaseOpening.UI
                 case3D = caseVisual.GetComponent<Case3DView>();
             }
             if (flashImage != null) SetAlpha(flashImage, 0f);
+
+            // Sits just above the chest and below the roulette.
+            RectTransform host = shakeTarget != null ? shakeTarget : transform.parent as RectTransform;
+            if (host != null)
+            {
+                int index = caseGroup != null && caseGroup.transform.parent == host
+                    ? caseGroup.transform.GetSiblingIndex() + 1
+                    : host.childCount;
+                fireworks = FireworksUI.Create(host, index);
+            }
         }
 
         // ---------- Idle / state visuals ----------
@@ -90,6 +101,8 @@ namespace CaseOpening.UI
                 seq.Join(caseVisual.DOPunchScale(Vector3.one * 0.12f, 0.75f, 8, 0.6f));
             }
             if (caseGlow != null) seq.Join(caseGlow.DOFade(1f, 0.75f));
+            if (fireworks != null && caseVisual != null)
+                seq.AppendCallback(() => fireworks.Launch(caseVisual.position)); // as the lid lifts
             if (case3D != null && case3D.CanOpenLid) seq.Append(case3D.CreateOpenTween(0.75f));
 
             if (flashImage != null) seq.Append(flashImage.DOFade(0.95f, 0.1f));
@@ -151,6 +164,7 @@ namespace CaseOpening.UI
         {
             StopIdle();
             openSequence?.Kill();
+            if (fireworks != null) fireworks.Clear();
             if (case3D != null) case3D.ResetLid();
             if (caseVisual != null)
             {
