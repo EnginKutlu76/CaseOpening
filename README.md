@@ -5,7 +5,7 @@ A 3D case-opening game prototype developed with **Unity 6000.3.23f1** and the **
 Open a case, watch its 3D lid animation, and reveal an item through a rarity-weighted drop system and roulette-style presentation.
 
 <!-- Replace YOUTUBE_VIDEO_URL with the public YouTube video URL before publishing. -->
-**[▶ Watch Gameplay Video](YOUTUBE_VIDEO_URL)** · **[⬇ Download Android APK](https://github.com/EnginKutlu76/CaseOpening/releases/latest/download/CaseOpening.apk)**
+**[▶ Watch Gameplay Video](https://www.youtube.com/watch?v=kfSPkp86_oA)** · **[⬇ Download Android APK](https://github.com/EnginKutlu76/CaseOpening/releases/latest/download/CaseOpening.apk)**
 
 ## Screenshots
 
