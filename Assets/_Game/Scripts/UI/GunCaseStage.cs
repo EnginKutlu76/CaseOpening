@@ -15,9 +15,11 @@ namespace CaseOpening.UI
         private const int StageLayer = 30;               // only the stage camera draws this layer
         private const float FieldOfView = 30f;
         private const float WorldOffset = 60f;           // keeps the copy away from the Gold Case
-        private const float ShakeTime = 0.9f;
-        private const float LatchTime = 0.2f;
-        private const float LidTime = 0.5f;
+        private const float ShakeTime = 1.0f;          // build-up: the chest rumbles harder and harder
+        private const float LatchTime = 0.12f;
+        private const float LidTime = 0.3f;            // the lid snaps open
+        private const float LidBurstLead = 0.14f;      // the weapon fires while the lid is still flying up
+        private const float ShowcaseDelay = 1.3f;
 
         [Header("Chest view")]
         [SerializeField, Range(-180f, 180f)] private float yaw = 25f;
@@ -46,6 +48,7 @@ namespace CaseOpening.UI
 
         private Vector3 caseHome;
         private Vector3 caseScale;
+        private Quaternion caseRotation;
         private Quaternion lidClosed;
         private Quaternion latchClosed;
         private Vector3 caseCenter;
@@ -58,6 +61,7 @@ namespace CaseOpening.UI
         private Vector3 focus;
         private float viewHeight;
         private float swayWeight = 1f;
+        private float kick;                              // camera yaw kick on the burst
         private float weaponFinalScale;
         private bool ready;
 
@@ -93,6 +97,7 @@ namespace CaseOpening.UI
             caseRoot.SetPositionAndRotation(sourceCase.position + Vector3.right * WorldOffset, sourceCase.rotation);
             caseScale = caseRoot.localScale;
             caseHome = caseRoot.position;
+            caseRotation = caseRoot.rotation;
 
             foreach (Transform child in caseRoot.GetComponentsInChildren<Transform>(true))
             {
@@ -183,8 +188,9 @@ namespace CaseOpening.UI
 
         // ---------- Play ----------
 
-        // Shake, unlatch, lid up, burst, weapon rises and takes the stage while the chest drops away.
-        public void PlayOpen(GunCaseData.Weapon weapon, Color color, Action onBurst, Action onShowcase)
+        // Rumble (growing), unlatch, lid snaps up, burst: the weapon is fired out of the chest, the camera
+        // kicks and zooms out, the chest drops away. 'intensity' (rarity) scales the shake and the flash.
+        public void PlayOpen(GunCaseData.Weapon weapon, Color color, float intensity, Action onBurst, Action onShowcase)
         {
             ResetStage();
             if (!ready || !PrepareWeapon(weapon))
@@ -194,50 +200,99 @@ namespace CaseOpening.UI
                 return;
             }
 
-            float burstTime = ShakeTime + LatchTime + LidTime;
+            float power = Mathf.Clamp(intensity, 0.5f, 2f);
+            float burstTime = ShakeTime + LatchTime + LidBurstLead;
             float finalLength = weaponLength * caseWidth * weapon.SizeMultiplier;
             Vector3 showFocus = idleFocus + Vector3.up * (caseHeight * 0.9f);
             float showViewHeight = Mathf.Max(finalLength / 0.74f / aspect, caseHeight * 1.6f);
+            float hop = caseHeight * 0.12f;
+            float kickAngle = (UnityEngine.Random.value < 0.5f ? -1f : 1f) * 9f * power;
+            float flashPeak = 8f + 5f * power;
 
             rimLight.color = color;
 
             Sequence seq = DOTween.Sequence().SetId(this).SetLink(gameObject);
 
-            // Build-up: the chest shakes and glows from the inside.
-            seq.Insert(0f, caseRoot.DOShakePosition(ShakeTime, caseWidth * 0.05f, 30, 90f, false, true));
-            seq.Insert(0f, caseRoot.DOPunchScale(caseScale * 0.07f, ShakeTime, 8, 0.6f));
+            // ---- Build-up: the rumble grows, the camera creeps in, light builds inside the chest. ----
+            seq.Insert(0f, DOVirtual.Float(0f, 1f, ShakeTime, t => ShakeChest(t, power)).SetEase(Ease.Linear));
+            seq.Insert(0f, DOTween.To(() => viewHeight, v => viewHeight = v, idleViewHeight * 0.9f, ShakeTime).SetEase(Ease.InQuad));
             seq.Insert(0f, DOTween.To(() => rimLight.intensity, v => rimLight.intensity = v, 3.5f, burstTime).SetEase(Ease.InQuad));
 
-            // Latch unclips, lid swings up.
+            // ---- The chest hops as the latch pops. ----
+            seq.Insert(ShakeTime, DOVirtual.Float(0f, hop, 0.12f, SetChestHeight).SetEase(Ease.OutQuad));
+            seq.Insert(ShakeTime + 0.12f, DOVirtual.Float(hop, 0f, 0.1f, SetChestHeight).SetEase(Ease.InQuad));
+
+            // ---- Latch unclips, lid snaps up with a big overshoot. ----
             if (latch != null)
                 seq.Insert(ShakeTime, latch.DOLocalRotateQuaternion(LatchOpenRotation(), LatchTime).SetEase(Ease.OutQuad));
             if (lid != null)
-                seq.Insert(ShakeTime + LatchTime, lid.DOLocalRotateQuaternion(LidOpenRotation(), LidTime).SetEase(Ease.OutBack));
+                seq.Insert(ShakeTime + LatchTime, lid.DOLocalRotateQuaternion(LidOpenRotation(), LidTime).SetEase(Ease.OutBack, 2.6f));
 
-            // Burst: the weapon shoots out, spins up and settles in the middle of the frame.
+            // ---- Burst: the weapon is fired out, spins up and settles in the middle of the frame. ----
             seq.InsertCallback(burstTime, () =>
             {
                 weaponHolder.gameObject.SetActive(true);
                 onBurst?.Invoke();
             });
-            seq.Insert(burstTime, weaponHolder.DOMove(showFocus, 1.1f).SetEase(Ease.OutCubic));
-            seq.Insert(burstTime, weaponHolder.DOScale(weaponFinalScale, 1.2f).SetEase(Ease.InOutCubic)); // slow start: the camera zooms out first, no overshoot
-            seq.Insert(burstTime, weaponSpin.DOLocalRotate(new Vector3(0f, 540f, 0f), 1.3f, RotateMode.FastBeyond360).SetEase(Ease.OutCubic));
+            seq.Insert(burstTime, weaponHolder.DOMove(showFocus, 0.85f).SetEase(Ease.OutBack, 3.5f));   // shoots past the spot, then settles
+            seq.Insert(burstTime, weaponHolder.DOScale(weaponFinalScale, 0.8f).SetEase(Ease.OutCubic));
+            seq.Insert(burstTime, weaponSpin.DOLocalRotate(new Vector3(0f, 720f, 0f), ShowcaseDelay, RotateMode.FastBeyond360).SetEase(Ease.OutQuart));
+
+            // Camera: kicks sideways (springs back) and zooms out from the pushed-in build-up view.
             seq.Insert(burstTime, DOTween.To(() => focus, v => focus = v, showFocus, 1.2f).SetEase(Ease.OutCubic));
-            seq.Insert(burstTime, DOTween.To(() => viewHeight, v => viewHeight = v, showViewHeight, 1.2f).SetEase(Ease.OutCubic));
+            seq.Insert(burstTime, DOTween.To(() => viewHeight, v => viewHeight = v, showViewHeight, 1.0f).SetEase(Ease.OutCubic));
             seq.Insert(burstTime, DOTween.To(() => swayWeight, v => swayWeight = v, 0.35f, 1.2f));
-            seq.Insert(burstTime, DOTween.To(() => rimLight.intensity, v => rimLight.intensity = v, 12f, 0.12f));
-            seq.Insert(burstTime + 0.12f, DOTween.To(() => rimLight.intensity, v => rimLight.intensity = v, 2.5f, 0.9f));
+            seq.Insert(burstTime, DOVirtual.Float(kickAngle, 0f, 0.9f, v => kick = v).SetEase(Ease.OutElastic));
 
-            // The chest drops out of the frame.
-            seq.Insert(burstTime + 0.15f, caseRoot.DOMove(caseHome + Vector3.down * (caseHeight * 2.4f), 0.75f).SetEase(Ease.InBack));
-            seq.InsertCallback(burstTime + 0.95f, () => caseRoot.gameObject.SetActive(false));
+            // Light: a hard white-hot flash, then it settles.
+            seq.Insert(burstTime, DOVirtual.Float(3.5f, flashPeak, 0.08f, v => rimLight.intensity = v));
+            seq.Insert(burstTime + 0.08f, DOVirtual.Float(flashPeak, 2.5f, 0.9f, v => rimLight.intensity = v).SetEase(Ease.OutQuad));
 
-            seq.InsertCallback(burstTime + 1.3f, () =>
+            // ---- The chest is kicked down and out of the frame. ----
+            seq.Insert(burstTime + 0.1f, DOVirtual.Float(0f, -caseHeight * 2.6f, 0.6f, SetChestHeight).SetEase(Ease.InBack, 2f));
+            seq.InsertCallback(burstTime + 0.7f, () => caseRoot.gameObject.SetActive(false));
+
+            seq.InsertCallback(burstTime + ShowcaseDelay, () =>
             {
                 StartDisplayLoops(showFocus);
                 onShowcase?.Invoke();
             });
+        }
+
+        // Rumble that gets stronger towards t = 1: bigger offsets, a small roll and a pulsing scale.
+        private void ShakeChest(float t, float power)
+        {
+            if (t >= 1f)
+            {
+                RestoreChestPose();
+                return;
+            }
+
+            float ramp = t * t;
+            float amplitude = caseWidth * Mathf.Lerp(0.012f, 0.07f, ramp) * (0.7f + 0.3f * power);
+            Vector3 offset = UnityEngine.Random.insideUnitSphere * amplitude;
+            offset.y *= 0.5f;
+            caseRoot.position = caseHome + offset;
+
+            float roll = UnityEngine.Random.Range(-1f, 1f) * Mathf.Lerp(0.5f, 4f, ramp) * power;
+            caseRoot.rotation = Quaternion.Euler(0f, 0f, roll) * caseRotation;
+
+            float pulse = 1f + 0.05f * t * Mathf.Abs(Mathf.Sin(t * 40f));
+            caseRoot.localScale = caseScale * pulse;
+        }
+
+        private void RestoreChestPose()
+        {
+            caseRoot.position = caseHome;
+            caseRoot.rotation = caseRotation;
+            caseRoot.localScale = caseScale;
+        }
+
+        private void SetChestHeight(float height)
+        {
+            Vector3 position = caseHome;
+            position.y += height;
+            caseRoot.position = position;
         }
 
         public void ResetStage()
@@ -247,13 +302,13 @@ namespace CaseOpening.UI
             if (!ready) return;
 
             caseRoot.gameObject.SetActive(true);
-            caseRoot.position = caseHome;
-            caseRoot.localScale = caseScale;
+            RestoreChestPose();
             if (lid != null) lid.localRotation = lidClosed;
             if (latch != null) latch.localRotation = latchClosed;
 
             rimLight.intensity = 0f;
             swayWeight = 1f;
+            kick = 0f;
             focus = idleFocus;
             viewHeight = idleViewHeight;
         }
@@ -355,7 +410,7 @@ namespace CaseOpening.UI
         private void UpdateCamera()
         {
             float sway = Mathf.Sin(Time.time * Mathf.PI * 2f / swayPeriod) * swayAngle * swayWeight;
-            Quaternion orbit = Quaternion.Euler(pitch, yaw + sway, 0f);
+            Quaternion orbit = Quaternion.Euler(pitch, yaw + sway + kick, 0f);
             float distance = viewHeight * 0.5f / Mathf.Tan(FieldOfView * 0.5f * Mathf.Deg2Rad);
             float depth = caseWidth * 3.5f;
 

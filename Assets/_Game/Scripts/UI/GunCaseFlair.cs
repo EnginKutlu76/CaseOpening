@@ -20,6 +20,7 @@ namespace CaseOpening.UI
         private float power = 1f;
         private Tween chargeTween;
         private Tween twinkleTween;
+        private float chargeStart;
 
         public static GunCaseFlair Create(RectTransform parent, Vector2 center)
         {
@@ -42,7 +43,8 @@ namespace CaseOpening.UI
             StopCharge();
             tint = color;
             tint.a = 1f;
-            chargeTween = DOVirtual.DelayedCall(0.035f, SpawnChargeSpark)
+            chargeStart = Time.time;
+            chargeTween = DOVirtual.DelayedCall(0.03f, SpawnChargeSparks)
                 .SetLoops(-1).SetLink(gameObject, LinkBehaviour.KillOnDisable);
         }
 
@@ -54,6 +56,8 @@ namespace CaseOpening.UI
             Color hot = Color.Lerp(color, Color.white, 0.55f);
 
             SpawnCoreFlash();
+            SpawnPillar(hot, 280f, 1500f, 0.9f);
+            SpawnPillar(Color.white, 100f, 1500f, 0.6f);
 
             for (int i = 0; i < 3; i++) SpawnRing(i, i == 0 ? Color.white : hot);
 
@@ -101,6 +105,23 @@ namespace CaseOpening.UI
             s.Append(rt.DOScale(6f * (0.8f + 0.2f * power), 0.45f).SetEase(Ease.OutCubic));
             s.Join(core.DOFade(0f, 0.45f).SetEase(Ease.InQuad));
             s.OnComplete(() => Destroy(core.gameObject));
+        }
+
+        // A column of light that shoots up out of the chest.
+        private void SpawnPillar(Color color, float width, float height, float life)
+        {
+            Image beam = Spawn(softSprite, new Color(color.r, color.g, color.b, 0f), new Vector2(width, height), center);
+            RectTransform rt = beam.rectTransform;
+            rt.pivot = new Vector2(0.5f, 0f);
+            rt.anchoredPosition = center + Vector2.down * 60f;
+            rt.localScale = new Vector3(0.2f, 0.15f, 1f);
+
+            Sequence s = DOTween.Sequence().SetLink(beam.gameObject);
+            s.Append(beam.DOFade(0.95f, 0.05f));
+            s.Join(rt.DOScale(Vector3.one, life * 0.35f).SetEase(Ease.OutExpo));
+            s.Append(beam.DOFade(0f, life * 0.65f).SetEase(Ease.InQuad));
+            s.Join(rt.DOScaleX(0.2f, life * 0.65f).SetEase(Ease.InQuad));
+            s.OnComplete(() => Destroy(beam.gameObject));
         }
 
         private void SpawnRing(int index, Color color)
@@ -164,13 +185,21 @@ namespace CaseOpening.UI
             }).SetEase(Ease.Linear).SetLink(spark.gameObject).OnComplete(() => Destroy(spark.gameObject));
         }
 
-        private void SpawnChargeSpark()
+        // The longer the charge runs, the more (and bigger) sparks are pulled in.
+        private void SpawnChargeSparks()
+        {
+            float heat = Mathf.Clamp01((Time.time - chargeStart) / 1f);
+            int count = 1 + Mathf.RoundToInt(heat * 3f);
+            for (int i = 0; i < count; i++) SpawnChargeSpark(heat);
+        }
+
+        private void SpawnChargeSpark(float heat)
         {
             float angle = Random.value * Mathf.PI * 2f;
             float radius = Random.Range(380f, 760f);
             Vector2 start = center + new Vector2(Mathf.Cos(angle), Mathf.Sin(angle) * 0.75f) * radius;
             Color color = Random.value < 0.5f ? tint : Color.Lerp(tint, Color.white, 0.6f);
-            float size = Random.Range(10f, 24f);
+            float size = Random.Range(10f, 24f) * (1f + 0.8f * heat);
 
             Image spark = Spawn(softSprite, color, new Vector2(size, size), start);
             RectTransform rt = spark.rectTransform;

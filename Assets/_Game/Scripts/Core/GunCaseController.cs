@@ -220,12 +220,13 @@ namespace CaseOpening.Core
             titleText.gameObject.SetActive(false);
             StopGlow();
             SetGlowAlpha(0.2f);
+            glowFadeTween = glow.DOFade(0.75f, 1.2f).SetEase(Ease.InQuad).SetLink(gameObject); // glow builds with the charge
             flair.Stop();
             flair.StartCharge(currentStyle.Color);
             audioPlayer?.Play(SfxId.Click);
             audioPlayer?.Play(SfxId.ChestOpen);
 
-            stage.PlayOpen(current, currentStyle.Color, HandleBurst, HandleShowcase);
+            stage.PlayOpen(current, currentStyle.Color, currentStyle.Intensity, HandleBurst, HandleShowcase);
         }
 
         // The lid is open and the weapon shoots out.
@@ -240,12 +241,14 @@ namespace CaseOpening.Core
             if (currentStyle.WinClip != null) audioPlayer?.Play(currentStyle.WinClip);
             else audioPlayer?.Play(SfxId.Win);
 
+            // The glow flashes at full strength, then settles.
+            StopGlow();
             Color glowColor = currentStyle.Color;
-            glowColor.a = 0f;
+            glowColor.a = 1f;
             glow.color = glowColor;
-            glow.rectTransform.localScale = Vector3.one * 0.4f;
-            glow.rectTransform.DOScale(1f, 0.7f).SetEase(Ease.OutBack).SetLink(gameObject);
-            glowFadeTween = glow.DOFade(0.45f + 0.4f * currentStyle.Intensity, 0.5f).SetLink(gameObject);
+            glow.rectTransform.localScale = Vector3.one * 0.3f;
+            glow.rectTransform.DOScale(1.1f, 0.6f).SetEase(Ease.OutBack).SetLink(gameObject);
+            glowFadeTween = glow.DOFade(Mathf.Clamp01(0.45f + 0.4f * currentStyle.Intensity), 0.6f).SetLink(gameObject);
             glowSpinTween = glow.rectTransform
                 .DORotate(new Vector3(0f, 0f, -360f), 18f, RotateMode.FastBeyond360)
                 .SetEase(Ease.Linear).SetLoops(-1, LoopType.Restart).SetLink(gameObject);
@@ -269,11 +272,12 @@ namespace CaseOpening.Core
             revealGroup.interactable = true;
             revealGroup.blocksRaycasts = true;
             revealGroup.DOKill();
-            revealGroup.DOFade(1f, 0.35f).SetLink(gameObject);
+            revealGroup.DOFade(1f, 0.2f).SetLink(gameObject);
 
-            nameText.rectTransform.DOKill();
-            nameText.rectTransform.localScale = Vector3.one * 0.7f;
-            nameText.rectTransform.DOScale(1f, 0.45f).SetEase(Ease.OutBack).SetLink(gameObject);
+            // The name slams in, rarity and price pop in right after it.
+            PopIn(nameText.rectTransform, 1.9f, 0.35f, 0f);
+            PopIn(rarityText.rectTransform, 0f, 0.3f, 0.15f);
+            PopIn(priceText.rectTransform, 0f, 0.3f, 0.28f);
 
             priceTween?.Kill();
             priceTween = DOVirtual.Float(0f, current.MarketValue, 0.9f, v => priceText.text = FormatPrice(v))
@@ -316,6 +320,13 @@ namespace CaseOpening.Core
         }
 
         // ---------- Helpers ----------
+
+        private void PopIn(RectTransform rect, float fromScale, float duration, float delay)
+        {
+            rect.DOKill();
+            rect.localScale = Vector3.one * fromScale;
+            rect.DOScale(1f, duration).SetDelay(delay).SetEase(Ease.OutBack, 2f).SetLink(gameObject);
+        }
 
         private void HideReveal()
         {

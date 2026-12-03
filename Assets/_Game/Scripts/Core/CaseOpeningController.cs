@@ -112,6 +112,7 @@ namespace CaseOpening.Core
 
                 rouletteController.Build(sequence, safeWinnerIndex, landingOffset);
                 effects?.ShowRoulette();
+                if (caseName_value != null) caseName_value.gameObject.SetActive(false); // no "GOLD CASE" over the spin
                 skipButton.gameObject.SetActive(true);
                 state = State.Spinning;
                 audioPlayer?.Play(SfxId.SpinStart);
@@ -159,6 +160,7 @@ namespace CaseOpening.Core
         {
             if (state != State.Result) return;
             effects?.HideRoulette(); // strip and magnifier must not show behind the reward
+            effects?.DimChestForResult(); // the chest stayed fully visible during the spin, now it steps back
             resultPanel.Show(currentWinner);
         }
 
@@ -185,6 +187,7 @@ namespace CaseOpening.Core
             resultPanel.Hide();
             skipButton.gameObject.SetActive(false);
             openButton.gameObject.SetActive(true);
+            if (caseName_value != null) caseName_value.gameObject.SetActive(true);
             openButton.interactable = caseData != null;
 
             if (effects == null) return;
